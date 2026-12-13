@@ -21,6 +21,7 @@ A local web app that downloads YouTube videos, MP3s, playlists and whole channel
 
 - [What it does](#-what-it-does)
 - [Download a ready-made binary](#-download-a-ready-made-binary)
+- [Antivirus warnings](#-antivirus-warnings)
 - [Run from source](#-run-from-source)
 - [Install yt-dlp and ffmpeg](#-install-yt-dlp-and-ffmpeg)
 - [Clean up and reinstall (multiple Python versions)](#-clean-up-and-reinstall-multiple-python-versions)
@@ -72,9 +73,43 @@ Run it, then open **http://localhost:4700**. Downloads go to a `downloads` folde
 
 You still need **yt-dlp** and **ffmpeg** installed ([how](#-install-yt-dlp-and-ffmpeg)). The binary only bundles the app itself.
 
-- **Windows:** SmartScreen may say "unknown publisher" for an unsigned program. Click **More info → Run anyway**.
+- **Windows:** SmartScreen may say "unknown publisher" for an unsigned program. Click **More info → Run anyway**. If an antivirus flags the file, see [Antivirus warnings](#-antivirus-warnings).
 - **macOS:** if it won't open, run `xattr -d com.apple.quarantine ./youtube-spooler-macos-arm64` once, then `chmod +x` it.
 - **Linux:** `chmod +x ./youtube-spooler-linux-x64 && ./youtube-spooler-linux-x64`
+
+---
+
+## 🛡️ Antivirus warnings
+
+The binaries are **unsigned**, and each one is a copy of the Node.js runtime with the app's code attached (that is how [`pkg`](https://github.com/yao-pkg/pkg) works). Heuristic scanners sometimes dislike that shape, so you may see a warning even though nothing is wrong.
+
+For example, the Windows build scanned on VirusTotal at **1 of 69** engines. The only detection was Antiy-AVL, with a generic label (`Exploit/Win32.CVE-2020-0796`) that names a Windows network bug the app never touches. Microsoft, Kaspersky, ESET, Bitdefender and the rest reported it clean. The file shows up as `node.exe` because it contains the Node runtime.
+
+**Check that your download is the file that was scanned.** Compare its SHA-256 with the hash on the release page.
+
+```powershell
+# Windows (PowerShell or cmd)
+certutil -hashfile youtube-spooler-win-x64.exe SHA256
+```
+
+```bash
+# macOS / Linux
+shasum -a 256 youtube-spooler-macos-arm64
+sha256sum youtube-spooler-linux-x64
+```
+
+**Don't want to trust a binary at all?** Run it from source. The whole app is a few readable files:
+
+```bash
+git clone https://github.com/nissay87/youtube-spooler.git
+cd youtube-spooler
+npm install
+npm start
+```
+
+**Where the binaries come from.** Every release file is built by the public GitHub Actions workflow [`release.yml`](.github/workflows/release.yml) straight from the tagged source. The build log of each run is public on the [Actions](https://github.com/nissay87/youtube-spooler/actions) tab.
+
+**If your antivirus quarantines it,** restore the file, then report it as a false positive to the vendor. Most fix a flag like this within days. Code signing would stop most of these warnings, but it needs a paid certificate.
 
 ---
 
@@ -330,6 +365,12 @@ On Windows it opens a real file dialog. On macOS/Linux there is no native dialog
 <summary><b>macOS: "cannot be opened because the developer cannot be verified"</b></summary>
 
 `xattr -d com.apple.quarantine ./youtube-spooler-macos-arm64`, then run it again. Or right-click → Open once.
+</details>
+
+<details>
+<summary><b>Windows: antivirus or VirusTotal flags <code>youtube-spooler.exe</code></b></summary>
+
+Almost always a false positive on the bundled Node.js runtime. Check the file's SHA-256 against the release page, or run from source with `npm install` then `npm start`. Details in [Antivirus warnings](#-antivirus-warnings).
 </details>
 
 <details>
