@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Spooler</title>
+<meta name="description" content="A local web app that downloads YouTube videos, MP3s, playlists and channels with yt-dlp. Live progress, stop and resume, proxy and cookie support. Free and open source (MIT).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311151C'/%3E%3Ccircle cx='10' cy='16' r='5' fill='none' stroke='%23FFC83D' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='16' r='5' fill='none' stroke='%23FFC83D' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E9ECEF;
+  --paper-2:#DDE2E7;
+  --ink:#11151C;
+  --ink-soft:#3A4350;
+  --gray:#5B6472;
+  --line:#BCC4CE;
+  --label:#FFC83D;
+  --teal:#0E7C7B;
+  --teal-ink:#0A5E5D;
+  --rec:#D62839;
+  --code-bg:#11151C;
+  --code-ink:#E8ECF1;
+  --radius:10px;
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --body:"Instrument Sans",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#12161D;
+    --paper-2:#1A2029;
+    --ink:#EEF1F5;
+    --ink-soft:#C3CBD6;
+    --gray:#93A0B0;
+    --line:#2C3541;
+    --teal:#37C2BF;
+    --teal-ink:#6FE0DD;
+    --rec:#FF5C6C;
+    --code-bg:#0B0E13;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.65 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--teal-ink);text-underline-offset:3px}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--label);outline-offset:3px;border-radius:4px}
+.wrap{width:min(1120px,100% - 32px);margin-inline:auto}
+h1,h2,h3{font-family:var(--display);line-height:1.05;margin:0;letter-spacing:-.02em}
+code,kbd,pre{font-family:var(--mono)}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:16px;top:12px;background:var(--label);color:#11151C;padding:8px 12px;z-index:99;border-radius:6px}
+
+/* header */
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:24px;height:60px}
+.mark{display:flex;align-items:center;gap:10px;font:800 1.15rem var(--display);color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.mark svg{width:30px;height:30px}
+nav.main{margin-left:auto;display:flex;gap:22px;align-items:center}
+nav.main a{color:var(--ink-soft);text-decoration:none;font-weight:500;font-size:.97rem}
+nav.main a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;font:600 1rem var(--body);padding:12px 20px;border-radius:999px;text-decoration:none;border:2px solid var(--ink);color:var(--ink);background:transparent;cursor:pointer;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-2px);color:var(--ink)}
+.btn.primary{background:var(--label);border-color:var(--label);color:#11151C}
+.btn.primary:hover{background:#FFD566;border-color:#FFD566;color:#11151C}
+.btn.small{padding:7px 14px;font-size:.92rem}
+@media (max-width:760px){nav.main a:not(.btn){display:none}}
+
+/* hero */
+.hero{padding:72px 0 40px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(2.9rem,7vw,5.6rem);font-weight:800}
+.hero p.lead{font-size:1.25rem;max-width:34ch;color:var(--ink-soft);margin:24px 0 32px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero .note{margin-top:20px;font-size:.95rem;color:var(--gray)}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr;gap:40px}.hero{padding-top:44px}}
+
+/* the deck */
+.deck{background:var(--ink);color:#EEF1F5;border-radius:18px;padding:18px;box-shadow:0 30px 60px -30px rgba(10,14,20,.55)}
+.cassette{width:100%;height:auto;display:block}
+.reel{transform-box:fill-box;transform-origin:center;animation:spin 3.2s linear infinite}
+.reel.slow{animation-duration:4.4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.queue{margin-top:14px;background:#1B222C;border-radius:12px;padding:14px 16px;font-size:.92rem}
+.queue .row1{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.queue .row1 span:last-child{font-family:var(--mono);font-weight:400;color:var(--label);white-space:nowrap}
+.meter{height:8px;border-radius:99px;background:#2B3542;margin:10px 0 8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--label);border-radius:99px}
+.queue .stats{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.8rem;color:#A9B5C4;gap:8px;flex-wrap:wrap}
+.deck figcaption{font-size:.85rem;color:#93A0B0;padding:12px 4px 0}
+
+/* sections */
+section{padding:88px 0}
+section.alt{background:var(--paper-2)}
+.section-head{max-width:640px;margin-bottom:44px}
+.section-head h2{font-size:clamp(2rem,4.2vw,3.2rem);font-weight:800}
+.section-head p{color:var(--ink-soft);margin:14px 0 0;font-size:1.12rem}
+
+/* features: a cassette track list */
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+@media (max-width:860px){.sides{grid-template-columns:1fr;gap:40px}}
+.side h3{font-size:1.5rem;font-weight:800;padding-bottom:12px;border-bottom:3px solid var(--ink)}
+.side h3 small{font:500 .95rem var(--body);color:var(--gray);margin-left:8px;letter-spacing:0}
+.tracks{list-style:none;padding:0;margin:0}
+.tracks li{display:grid;grid-template-columns:1fr auto;gap:4px 18px;padding:16px 0;border-bottom:1px dashed var(--line)}
+.tracks b{font:600 1.08rem var(--display);letter-spacing:-.01em}
+.tracks span.spec{font:400 .8rem var(--mono);color:var(--teal-ink);text-align:right;align-self:start;padding-top:3px}
+.tracks p{grid-column:1 / -1;margin:0;color:var(--ink-soft);font-size:.99rem;max-width:58ch}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:3px solid var(--ink)}
+@media (max-width:860px){.steps{grid-template-columns:1fr}}
+.step{padding:26px 28px 8px 0}
+.step + .step{padding-left:28px;border-left:1px solid var(--line)}
+@media (max-width:860px){.step + .step{padding-left:0;border-left:0;border-top:1px solid var(--line)}}
+.step .n{font:800 2.6rem var(--display);color:var(--teal-ink);line-height:1}
+.step h3{font-size:1.35rem;margin:10px 0 8px;font-weight:800}
+.step p{margin:0;color:var(--ink-soft);max-width:34ch}
+
+/* install */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.tabs button{font:600 .97rem var(--body);padding:9px 16px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.panel[hidden]{display:none}
+.panel > p{max-width:70ch;color:var(--ink-soft)}
+.cmd{position:relative;margin:16px 0}
+.cmd .label{font:600 .95rem var(--body);color:var(--ink);margin:0 0 8px}
+.cmd pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:16px 70px 16px 18px;border-radius:var(--radius);overflow-x:auto;font-size:.88rem;line-height:1.6;white-space:pre}
+.cmd button{position:absolute;right:10px;bottom:10px;font:600 .8rem var(--body);background:#2A3441;color:#EEF1F5;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+.cmd button:hover{background:var(--teal)}
+.cmd .c{color:#7E8CA0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.callout{border-left:4px solid var(--label);background:var(--paper);padding:14px 18px;border-radius:0 var(--radius) var(--radius) 0;margin:20px 0;max-width:72ch}
+section.alt .callout{background:var(--paper)}
+.callout b{font-family:var(--display)}
+table.paths{border-collapse:collapse;width:100%;font-size:.9rem;margin:14px 0}
+table.paths th,table.paths td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+table.paths code{font-size:.8rem;word-break:break-all}
+.scroll{overflow-x:auto}
+
+/* troubleshooting */
+details{border-bottom:1px solid var(--line)}
+details:first-of-type{border-top:3px solid var(--ink)}
+summary{cursor:pointer;list-style:none;padding:18px 40px 18px 0;font:600 1.12rem var(--display);position:relative;letter-spacing:-.01em}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:6px;top:14px;font:400 1.6rem var(--mono);color:var(--teal-ink);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details .body{padding:0 0 22px;color:var(--ink-soft);max-width:74ch}
+details .body p{margin:0 0 12px}
+details code{background:var(--paper-2);padding:1px 6px;border-radius:5px;font-size:.88em}
+section.alt details code{background:var(--paper)}
+
+/* under the hood */
+.flow{width:100%;height:auto}
+.flow text{font-family:var(--mono);font-size:13px;fill:var(--ink)}
+.flow .box{fill:var(--paper);stroke:var(--ink);stroke-width:2}
+.flow .hot{fill:var(--label);stroke:var(--ink);stroke-width:2}
+.flow .on-hot{fill:#11151C}
+.flow .wire{stroke:var(--ink);stroke-width:2;fill:none}
+.filelist{font:400 .92rem/1.8 var(--mono);color:var(--ink-soft);margin:0;padding:0;list-style:none}
+.filelist b{color:var(--ink);font-weight:500}
+
+footer{padding:56px 0 72px;border-top:3px solid var(--ink);color:var(--ink-soft);font-size:.97rem}
+footer .wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:32px}
+@media (max-width:760px){footer .wrap{grid-template-columns:1fr}}
+footer h3{font-size:1.4rem;color:var(--ink);margin-bottom:10px}
+footer p{margin:0 0 10px;max-width:60ch}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reel{animation:none}
+  .btn{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="YouTube Spooler, home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#11151C"/><circle cx="10" cy="16" r="5.2" fill="none" stroke="#FFC83D" stroke-width="2.6"/><circle cx="22" cy="16" r="5.2" fill="none" stroke="#FFC83D" stroke-width="2.6"/><path d="M10 21.2h12" stroke="#FFC83D" stroke-width="2.6"/></svg>
+      YouTube Spooler
+    </a>
+    <nav class="main" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#fix">Fix a problem</a>
+      <a href="#inside">Source</a>
+      <a class="btn small primary" href="https://github.com/nissay87/youtube-spooler">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div id="top"></div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Paste a link. Watch it spool.</h1>
+      <p class="lead">Download YouTube videos, MP3s, whole playlists and channels from a clean page on your own computer. Pick exactly which videos you want, and see speed and progress as they save.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/nissay87/youtube-spooler/releases">Download for your system</a>
+        <a class="btn" href="#install">Run from source</a>
+      </div>
+      <p class="note">Free and open source. Windows, macOS and Linux. Nothing leaves your computer.</p>
+    </div>
+
+    <figure class="deck" style="margin:0">
+      <svg class="cassette" viewBox="0 0 420 250" role="img" aria-label="A cassette tape whose reels turn as a download progresses">
+        <rect x="6" y="6" width="408" height="238" rx="18" fill="#232B36" stroke="#3A4656" stroke-width="2"/>
+        <rect x="30" y="24" width="360" height="92" rx="8" fill="#FFC83D"/>
+        <rect x="30" y="24" width="360" height="22" rx="8" fill="#E8B22E"/>
+        <text x="46" y="42" font-family="JetBrains Mono, monospace" font-size="12" fill="#11151C">SIDE A</text>
+        <text x="46" y="82" font-family="Bricolage Grotesque, sans-serif" font-size="34" font-weight="800" fill="#11151C">YouTube Spooler</text>
+        <text x="46" y="104" font-family="JetBrains Mono, monospace" font-size="12" fill="#11151C">chicago-blues-playlist.mp3</text>
+        <circle cx="352" cy="46" r="7" fill="#D62839"/>
+        <rect x="70" y="132" width="280" height="84" rx="42" fill="#11151C" stroke="#3A4656" stroke-width="2"/>
+        <circle id="tapeL" cx="130" cy="174" r="34" fill="#5A3A2A"/>
+        <circle id="tapeR" cx="290" cy="174" r="20" fill="#5A3A2A"/>
+        <g class="reel">
+          <circle cx="130" cy="174" r="17" fill="#EEF1F5"/>
+          <g stroke="#11151C" stroke-width="4" stroke-linecap="round"><path d="M130 160v28M116 174h28"/></g>
+        </g>
+        <g class="reel slow">
+          <circle cx="290" cy="174" r="17" fill="#EEF1F5"/>
+          <g stroke="#11151C" stroke-width="4" stroke-linecap="round"><path d="M290 160v28M276 174h28"/></g>
+        </g>
+        <path d="M130 207Q210 222 290 207" stroke="#5A3A2A" stroke-width="3" fill="none"/>
+      </svg>
+      <div class="queue" aria-hidden="true">
+        <div class="row1"><span id="dFile">Blues Night Live.mp3</span><span id="dPct">0%</span></div>
+        <div class="meter"><i id="dBar"></i></div>
+        <div class="stats"><span id="dSize">of 8.4 MiB</span><span id="dSpeed">3.2 MiB/s</span><span id="dEta">ETA 0:03</span></div>
+      </div>
+      <figcaption>An illustration of the live queue. The reels move as a file downloads.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What's on the tape</h2>
+      <p>Everything the app does, in plain words. One side is about getting the right files; the other is about staying in control while it works.</p>
+    </div>
+    <div class="sides">
+      <div class="side">
+        <h3>Side A <small>Getting the right files</small></h3>
+        <ul class="tracks">
+          <li><b>Videos, playlists and channels</b><span class="spec">any link</span><p>Paste a URL and the app works out what it is. Single videos show the exact resolutions YouTube offers, not a fixed menu.</p></li>
+          <li><b>MP3 in the quality you choose</b><span class="spec">VBR · 320 · 192 · 128</span><p>Best quality by default, or pick a fixed bitrate. Converted with ffmpeg, with its own progress bar.</p></li>
+          <li><b>A checklist for every video</b><span class="spec">no 50 limit</span><p>Playlists and channels list every video. Tick only what you want, or select all and untick a few. A live count shows how many are chosen.</p></li>
+          <li><b>Skips what you already have</b><span class="spec">per-folder archive</span><p>Finished videos are not downloaded twice. Ones that failed are retried the next time.</p></li>
+          <li><b>Neat folders</b><span class="spec">Channel / Playlist</span><p>Files land in <code>Channel/Playlist/Title</code>, or <code>Channel/Title</code> for a single video.</p></li>
+          <li><b>Your own download folder</b><span class="spec">created for you</span><p>Type any path. Open it in File Explorer, Finder or your file manager from a finished row.</p></li>
+        </ul>
+      </div>
+      <div class="side">
+        <h3>Side B <small>Staying in control</small></h3>
+        <ul class="tracks">
+          <li><b>Live progress and speed</b><span class="spec">% · speed · ETA</span><p>Every file shows percentage, size, speed and time left, updated as it happens.</p></li>
+          <li><b>Stop and resume, or cancel and retry</b><span class="spec">two separate actions</span><p>Stop keeps the partial file so Resume continues from there. Cancel deletes it, and Retry starts clean.</p></li>
+          <li><b>Proxy support</b><span class="spec">HTTP · SOCKS4 · SOCKS5</span><p>Add an address and port, with an ID or username and password where needed. A switch skips SSL checks for self-signed proxies.</p></li>
+          <li><b>Cookies for sign-in checks</b><span class="spec">Chrome · Firefox · Edge · .txt · .json</span><p>Get past "confirm you're not a bot" and age checks. Use a browser's cookies directly, or a cookies file. JSON exports are converted for you.</p></li>
+          <li><b>Checks its own tools</b><span class="spec">yt-dlp · ffmpeg</span><p>Two status lights show whether yt-dlp and ffmpeg work, and the real reason when they don't. <b>Scan</b> finds installed copies and tries each one.</p></li>
+          <li><b>One-click updates with a live log</b><span class="spec">handles many Pythons</span><p>Update yt-dlp or ffmpeg and watch what happens. If yt-dlp came from pip, every Python on your machine that has it is upgraded.</p></li>
+          <li><b>Private by design</b><span class="spec">127.0.0.1 only</span><p>Runs on your computer and listens only to it. No account, no tracking, no cloud.</p></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="alt" id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Three steps, nothing hidden</h2>
+      <p>Nothing starts downloading until you say so.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Paste and fetch</h3><p>Drop in a video, playlist or channel link. The app lists what's there.</p></div>
+      <div class="step"><div class="n">2</div><h3>Choose</h3><p>Tick the videos, pick Video or MP3, then a quality.</p></div>
+      <div class="step"><div class="n">3</div><h3>Start and watch</h3><p>Press Start download. Stop, resume or cancel any row. Open the folder when it's done.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section id="install">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Get it running</h2>
+      <p>Spooler is the friendly front end. Two free programs do the heavy lifting: <b>yt-dlp</b> downloads and <b>ffmpeg</b> converts. Install them once.</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Install method">
+      <button role="tab" aria-selected="true" aria-controls="p-bin" id="t-bin">Ready-made app</button>
+      <button role="tab" aria-selected="false" aria-controls="p-src" id="t-src">From source</button>
+      <button role="tab" aria-selected="false" aria-controls="p-win" id="t-win">yt-dlp and ffmpeg on Windows</button>
+      <button role="tab" aria-selected="false" aria-controls="p-mac" id="t-mac">macOS and Linux</button>
+      <button role="tab" aria-selected="false" aria-controls="p-clean" id="t-clean">Clean up and reinstall</button>
+    </div>
+
+    <div class="panel" id="p-bin" role="tabpanel" aria-labelledby="t-bin">
+      <p>No Node.js needed. Download the file for your system from the <a href="https://github.com/nissay87/youtube-spooler/releases">Releases page</a>, run it, and open <b>http://localhost:4700</b>.</p>
+      <div class="scroll"><table class="paths">
+        <tr><th>System</th><th>File</th></tr>
+        <tr><td>Windows 64-bit</td><td><code>youtube-spooler-win-x64.exe</code></td></tr>
+        <tr><td>macOS, Apple Silicon</td><td><code>youtube-spooler-macos-arm64</code></td></tr>
+        <tr><td>macOS, Intel</td><td><code>youtube-spooler-macos-x64</code></td></tr>
+        <tr><td>Linux 64-bit</td><td><code>youtube-spooler-linux-x64</code></td></tr>
+      </table></div>
+      <div class="cmd"><p class="label">macOS or Linux: allow it to run</p><pre>chmod +x ./youtube-spooler-*
+xattr -d com.apple.quarantine ./youtube-spooler-macos-arm64   <span class="c"># macOS only</span>
+./youtube-spooler-linux-x64                                    <span class="c"># or the macOS file</span></pre><button type="button">Copy</button></div>
+      <div class="callout"><b>Windows shows "unknown publisher"?</b> The app isn't code-signed. Choose <i>More info</i>, then <i>Run anyway</i>.</div>
+    </div>
+
+    <div class="panel" id="p-src" role="tabpanel" aria-labelledby="t-src" hidden>
+      <p>You need <a href="https://nodejs.org">Node.js 18 or newer</a>.</p>
+      <div class="cmd"><pre>git clone https://github.com/nissay87/youtube-spooler.git
+cd youtube-spooler
+npm install
+npm start</pre><button type="button">Copy</button></div>
+      <p>Open <b>http://localhost:4700</b>. Both status lights at the top should say <b>found</b>.</p>
+      <div class="two">
+        <div class="cmd"><p class="label">Use a different port (macOS, Linux)</p><pre>PORT=4800 npm start</pre><button type="button">Copy</button></div>
+        <div class="cmd"><p class="label">Use a different port (Windows cmd)</p><pre>set PORT=4800 &amp;&amp; npm start</pre><button type="button">Copy</button></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-win" role="tabpanel" aria-labelledby="t-win" hidden>
+      <p>Use a package manager. It puts the tools on your PATH and keeps one clean copy.</p>
+      <div class="two">
+        <div class="cmd"><p class="label">With Scoop</p><pre>scoop install yt-dlp ffmpeg
+scoop update yt-dlp ffmpeg</pre><button type="button">Copy</button></div>
+        <div class="cmd"><p class="label">With WinGet</p><pre>winget install yt-dlp.yt-dlp
+winget install Gyan.FFmpeg</pre><button type="button">Copy</button></div>
+      </div>
+      <div class="cmd"><p class="label">Check they work (ffmpeg uses one dash)</p><pre>yt-dlp --version
+ffmpeg -version</pre><button type="button">Copy</button></div>
+      <div class="callout"><b>Then close your terminal completely and reopen it</b> before starting Spooler. A running program never sees a changed PATH, and a new tab inside the same terminal app doesn't refresh it either. Both status lights should now say <b>found</b>.</div>
+      <p>If a light says <b>missing</b>, the line under it gives the real reason. Use <b>Scan</b>, or paste the full path:</p>
+      <div class="scroll"><table class="paths">
+        <tr><th>Installed with</th><th>ffmpeg</th><th>yt-dlp</th></tr>
+        <tr><td>Scoop</td><td><code>C:\Users\&lt;you&gt;\scoop\apps\ffmpeg\current\bin\ffmpeg.exe</code></td><td><code>C:\Users\&lt;you&gt;\scoop\shims\yt-dlp.exe</code></td></tr>
+        <tr><td>WinGet</td><td><code>C:\Users\&lt;you&gt;\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe</code></td><td><code>C:\Users\&lt;you&gt;\AppData\Local\Microsoft\WinGet\Links\yt-dlp.exe</code></td></tr>
+      </table></div>
+    </div>
+
+    <div class="panel" id="p-mac" role="tabpanel" aria-labelledby="t-mac" hidden>
+      <div class="two">
+        <div class="cmd"><p class="label">macOS (Homebrew)</p><pre>brew install yt-dlp ffmpeg
+brew upgrade yt-dlp ffmpeg</pre><button type="button">Copy</button></div>
+        <div class="cmd"><p class="label">Linux: ffmpeg</p><pre>sudo apt install ffmpeg      <span class="c"># Debian, Ubuntu</span>
+sudo dnf install ffmpeg      <span class="c"># Fedora</span></pre><button type="button">Copy</button></div>
+      </div>
+      <div class="cmd"><p class="label">Linux: yt-dlp (the standalone file is the most current)</p><pre>sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+  -o /usr/local/bin/yt-dlp
+sudo chmod a+rx /usr/local/bin/yt-dlp
+yt-dlp -U</pre><button type="button">Copy</button></div>
+    </div>
+
+    <div class="panel" id="p-clean" role="tabpanel" aria-labelledby="t-clean" hidden>
+      <p>The most common trouble: yt-dlp was installed with <code>pip</code>, and with several Pythons on one machine <b>each has its own copy</b>. Whichever Python's Scripts folder is <b>first on PATH</b> runs when you type <code>yt-dlp</code>, and it may be an old one. Python 3.10 can't get past an older release and prints a deprecation warning.</p>
+      <div class="cmd"><p class="label">1. See what you have. The first <code>where</code> line wins.</p><pre>py -0p
+where yt-dlp
+yt-dlp --version</pre><button type="button">Copy</button></div>
+      <div class="cmd"><p class="label">2. Remove every pip copy (errors for versions you don't have are fine)</p><pre>for %v in (3.8 3.9 3.10 3.11 3.12 3.13 3.14 3.15) do py -%v -m pip uninstall -y yt-dlp</pre><button type="button">Copy</button></div>
+      <div class="cmd"><p class="label">3. Remove old package-manager copies</p><pre>scoop uninstall yt-dlp ffmpeg
+winget uninstall yt-dlp.yt-dlp
+winget uninstall Gyan.FFmpeg</pre><button type="button">Copy</button></div>
+      <div class="cmd"><p class="label">4. Install one clean copy</p><pre>scoop install yt-dlp ffmpeg
+<span class="c"># or</span>
+winget install yt-dlp.yt-dlp
+winget install Gyan.FFmpeg</pre><button type="button">Copy</button></div>
+      <div class="cmd"><p class="label">5. Prove it in a brand-new terminal</p><pre>where yt-dlp
+yt-dlp --version
+ffmpeg -version</pre><button type="button">Copy</button></div>
+      <p>Then close the terminal app, reopen it, start Spooler and press <b>Recheck</b>. Prefer to keep pip? Use Python 3.11 or newer and run <code>py -3.11 -m pip install --upgrade yt-dlp</code> for each version. The app's <b>Update yt-dlp</b> button does that sweep for you.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FIX -->
+<section class="alt" id="fix">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Something went wrong?</h2>
+      <p>The errors people meet most, and what fixes them.</p>
+    </div>
+    <details><summary>The light says "ffmpeg: missing" but it's installed</summary><div class="body"><p>The server reads PATH once, when it starts. Close your terminal application completely (not just a tab), reopen it, and start Spooler again.</p><p>Or paste the full path in the override box, or press <b>Scan</b>. The line under the light shows the real reason. Remember that ffmpeg answers to <code>-version</code> with one dash.</p></div></details>
+    <details><summary>"Sign in to confirm you're not a bot"</summary><div class="body"><p>YouTube wants proof of a real signed-in browser. Open <b>YouTube sign-in (cookies)</b>. Choose a browser (close it first) or a cookies file, <code>.txt</code> or <code>.json</code>, and press <b>Check file</b>. Then press <b>Update yt-dlp</b>, because an old build may not know the current check.</p><p>A row shows "Using cookies…" when they were really sent.</p></div></details>
+    <details><summary>"Sign in to confirm your age"</summary><div class="body"><p>The cookies must come from a Google account that is verified as an adult and can play that video while logged in. Export fresh ones from a private window: log in, open <code>youtube.com/robots.txt</code>, export, close the window. Cookies from a long-open session go stale.</p></div></details>
+    <details><summary>"Read timed out" on a googlevideo.com address</summary><div class="body"><p>The video itself comes from Google's CDN, separate from youtube.com, and some networks slow or block it. Retrying can't fix that. Use a working proxy or VPN; the <b>Proxy</b> panel applies to downloads too.</p></div></details>
+    <details><summary>"Support for Python version 3.10 has been deprecated"</summary><div class="body"><p>A pip-installed yt-dlp belonging to Python 3.10 is running. Use the <b>Clean up and reinstall</b> steps above, or install with Scoop or WinGet.</p></div></details>
+    <details><summary>"You installed yt-dlp with pip… use that to update"</summary><div class="body"><p>yt-dlp's own updater won't run for pip installs. The <b>Update yt-dlp</b> button switches to a pip upgrade automatically. Scoop and WinGet installs update with <code>scoop update yt-dlp</code> or <code>winget upgrade yt-dlp.yt-dlp</code>.</p></div></details>
+    <details><summary>"CERTIFICATE_VERIFY_FAILED… self signed certificate"</summary><div class="body"><p>Your proxy or VPN inspects HTTPS with its own certificate. In the Proxy panel, tick <b>Skip SSL certificate verification</b>.</p></div></details>
+    <details><summary>"Cannot GET /"</summary><div class="body"><p>The <code>public</code> folder is missing, or its files were moved. <code>index.html</code>, <code>app.js</code> and <code>styles.css</code> must sit inside <code>public</code>, next to <code>server.mjs</code>.</p></div></details>
+    <details><summary>"EADDRINUSE: address already in use :::4700"</summary><div class="body"><p>Another program, often an older Spooler, is using that port. Close it, or start on another port with <code>PORT=4800 npm start</code>.</p></div></details>
+    <details><summary>"Could not write header… incorrect codec parameters"</summary><div class="body"><p>Some video and audio pairs can't go into an <code>.mp4</code> without re-encoding. Spooler prefers mp4-friendly streams and otherwise saves an <code>.mkv</code>. That's expected.</p></div></details>
+    <details><summary>The Browse button doesn't fill in the path</summary><div class="body"><p>On Windows it opens a real file dialog. On macOS and Linux there isn't one yet, so paste the path. A web page can never read the real path of a file picked in a browser dialog; that's a browser security rule.</p></div></details>
+    <details><summary>macOS says the app "cannot be opened"</summary><div class="body"><p>Run <code>xattr -d com.apple.quarantine ./youtube-spooler-macos-arm64</code> once, then open it again.</p></div></details>
+  </div>
+</section>
+
+<!-- INSIDE -->
+<section id="inside">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>How it's built</h2>
+      <p>A small codebase with no database and no front-end build. The full walk-through is in the <a href="https://github.com/nissay87/youtube-spooler#-how-the-source-code-works">README</a>.</p>
+    </div>
+    <div class="two" style="align-items:center">
+      <svg class="flow" viewBox="0 0 520 300" role="img" aria-label="The browser talks to the Node server over HTTP and WebSocket; the server runs yt-dlp and ffmpeg">
+        <rect class="box" x="10" y="110" width="130" height="70" rx="10"/><text x="75" y="141" text-anchor="middle">Browser</text><text x="75" y="160" text-anchor="middle">public/app.js</text>
+        <rect class="hot" x="215" y="110" width="140" height="70" rx="10"/><text class="on-hot" x="285" y="141" text-anchor="middle">server.mjs</text><text class="on-hot" x="285" y="160" text-anchor="middle">Express + ws</text>
+        <rect class="box" x="385" y="30" width="125" height="60" rx="10"/><text x="447" y="66" text-anchor="middle">yt-dlp</text>
+        <rect class="box" x="385" y="210" width="125" height="60" rx="10"/><text x="447" y="246" text-anchor="middle">ffmpeg</text>
+        <path class="wire" d="M140 133H215"/><path class="wire" d="M140 157H215" stroke-dasharray="5 5"/>
+        <path class="wire" d="M355 125L385 70"/><path class="wire" d="M385 240L355 165" stroke-dasharray="5 5"/>
+        <text x="177" y="124" text-anchor="middle" style="font-size:11px">HTTP</text>
+        <text x="177" y="176" text-anchor="middle" style="font-size:11px">WebSocket</text>
+        <text x="285" y="215" text-anchor="middle" style="font-size:11px">progress lines → events</text>
+      </svg>
+      <ul class="filelist">
+        <li><b>server.mjs</b>  the whole backend</li>
+        <li><b>public/index.html</b>  page structure</li>
+        <li><b>public/app.js</b>  all browser logic</li>
+        <li><b>public/styles.css</b>  the design system</li>
+        <li><b>docs/index.html</b>  this website</li>
+        <li><b>.github/workflows</b>  checks, binaries, site</li>
+        <li><b>LICENSE</b>  MIT</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <h3>YouTube Spooler</h3>
+      <p>Released under the MIT License. Free to use, change and share.</p>
+      <p><a href="https://github.com/nissay87/youtube-spooler">Source on GitHub</a> · <a href="https://github.com/nissay87/youtube-spooler/releases">Downloads</a> · <a href="https://github.com/nissay87/youtube-spooler/issues">Report a problem</a></p>
+    </div>
+    <div>
+      <p>Spooler is a front end for <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a> and <a href="https://ffmpeg.org">ffmpeg</a>, which have their own licences. Only download content you own or have the right to save, and follow YouTube's Terms of Service. This project isn't affiliated with YouTube or Google.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* tabs */
+(function(){
+  var tabs=[].slice.call(document.querySelectorAll('[role=tab]'));
+  function show(t){
+    tabs.forEach(function(b){
+      var on=b===t;
+      b.setAttribute('aria-selected',on);
+      document.getElementById(b.getAttribute('aria-controls')).hidden=!on;
+    });
+  }
+  tabs.forEach(function(b,i){
+    b.addEventListener('click',function(){show(b)});
+    b.addEventListener('keydown',function(e){
+      var n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:null;
+      if(n===null)return;
+      n=(n+tabs.length)%tabs.length;tabs[n].focus();show(tabs[n]);
+    });
+  });
+})();
+
+/* copy buttons */
+document.querySelectorAll('.cmd button').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var text=btn.parentNode.querySelector('pre').innerText;
+    function done(){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1400)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,done)}
+    else{var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
+  });
+});
+
+/* the deck: a looping, illustrative download */
+(function(){
+  var files=[['Blues Night Live.mp3',8.4],['Delta Slide Guitar.mp3',6.1],['Late Train to Memphis.mp3',9.7]];
+  var el=function(id){return document.getElementById(id)};
+  var f=el('dFile'),p=el('dPct'),b=el('dBar'),s=el('dSize'),sp=el('dSpeed'),e=el('dEta'),L=el('tapeL'),R=el('tapeR');
+  function paint(pct,size,speed){
+    p.textContent=Math.round(pct)+'%';
+    b.style.width=pct+'%';
+    sp.textContent=speed.toFixed(1)+' MiB/s';
+    var left=(100-pct)/100*size/speed;
+    e.textContent=pct>=100?'Done':'ETA 0:'+('0'+Math.ceil(left)).slice(-2);
+    L.setAttribute('r',(34-14*pct/100).toFixed(1));
+    R.setAttribute('r',(20+14*pct/100).toFixed(1));
+  }
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    f.textContent=files[0][0];s.textContent='of 8.4 MiB';paint(64,8.4,3.2);return;
+  }
+  var i=0,pct=0,waiting=false;
+  function load(){f.textContent=files[i][0];s.textContent='of '+files[i][1]+' MiB';pct=0;waiting=false}
+  load();
+  setInterval(function(){
+    if(waiting)return;
+    var speed=2.4+Math.random()*3.8;
+    pct=Math.min(100,pct+speed*1.6);
+    paint(pct,files[i][1],speed);
+    if(pct>=100){waiting=true;setTimeout(function(){i=(i+1)%files.length;load()},1100)}
+  },320);
+})();
+</script>
+</body>
+</html>

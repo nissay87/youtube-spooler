@@ -1,0 +1,36 @@
+{
+  "name": "youtube-spooler",
+  "version": "1.2.0",
+  "description": "A local web app for downloading YouTube videos, MP3s, playlists and channels with yt-dlp: live progress, stop/resume, proxy and cookie support.",
+  "main": "server.mjs",
+  "type": "module",
+  "bin": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "build:bin": "pkg . --out-path dist"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "uuid": "^9.0.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.0.0"
+  },
+  "pkg": {
+    "assets": ["public/**/*"],
+    "targets": [
+      "node22-win-x64",
+      "node22-macos-x64",
+      "node22-macos-arm64",
+      "node22-linux-x64"
+    ]
+  },
+  "engines": { "node": ">=18" },
+  "keywords": ["youtube", "yt-dlp", "downloader", "mp3", "playlist", "express", "websocket"],
+  "author": "nissay87",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/nissay87/youtube-spooler.git" },
+  "homepage": "https://nissay87.github.io/youtube-spooler/",
+  "bugs": { "url": "https://github.com/nissay87/youtube-spooler/issues" }
+}

@@ -1,0 +1,58 @@
+name: Build binaries
+
+# Builds standalone executables (no Node.js needed) for Windows, macOS and Linux.
+# Push a tag like v1.2.0 and they are attached to a GitHub Release automatically.
+# You can also run it by hand from the Actions tab to get the files as artifacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: node22-win-x64
+          - os: ubuntu-latest
+            targets: node22-linux-x64
+          # macOS builds must run on a Mac runner: pkg ad-hoc signs them there,
+          # and unsigned macOS binaries are killed by the kernel on launch.
+          - os: macos-latest
+            targets: node22-macos-arm64,node22-macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx pkg . --targets ${{ matrix.targets }} --out-path dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spooler-${{ matrix.os }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          for f in *; do chmod +x "$f" 2>/dev/null || true; done
+          ls -la
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

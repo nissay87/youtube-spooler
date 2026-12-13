@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YouTube Spooler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="masthead">
+      <h1>YouTube Spooler</h1>
+      <p class="tagline">Paste a video, playlist, or channel link. Pick a quality. Watch it spool in.</p>
+    </header>
+
+    <section class="deck health-panel">
+      <div class="health-row">
+        <span id="ytdlpStatus" class="health-pill">yt-dlp: checking…</span>
+        <span id="ffmpegStatus" class="health-pill">ffmpeg: checking…</span>
+        <button type="button" id="recheckBtn" class="secondary small">Recheck</button>
+        <button type="button" id="updateYtdlpBtn" class="secondary small">Update yt-dlp</button>
+        <button type="button" id="updateFfmpegBtn" class="secondary small">Update ffmpeg</button>
+      </div>
+      <p id="ytdlpErrorDetail" class="error-detail" hidden></p>
+      <p id="ffmpegErrorDetail" class="error-detail" hidden></p>
+      <pre id="updateYtdlpLog" class="path-debug" hidden></pre>
+      <pre id="updateFfmpegLog" class="path-debug" hidden></pre>
+      <p class="hint">
+        If cookies still don't get past YouTube's "Sign in to confirm you're
+        not a bot" check, Update yt-dlp is the first thing to try — YouTube
+        changes its bot-check often, and even valid cookies need a yt-dlp
+        build new enough to know how to use them. (If yt-dlp was installed
+        with pip, this automatically falls back to a pip upgrade instead of
+        yt-dlp's own updater, which refuses to run for a pip install.)
+      </p>
+      <div id="ytdlpOverride" class="ffmpeg-override" hidden>
+        <p class="hint">
+          yt-dlp wasn't found automatically. Point to its folder or the
+          yt-dlp(.exe) file directly, or just close/reopen your terminal and
+          restart the server (fixes a stale PATH right after installing —
+          see the note below if you just did this and it's still missing).
+        </p>
+        <div class="ffmpeg-row">
+          <input id="ytdlpPathInput" type="text" placeholder="e.g. C:\path\to\yt-dlp.exe" />
+          <button type="button" id="ytdlpBrowseBtn" class="secondary small">Browse…</button>
+          <input id="ytdlpFileInput" type="file" hidden />
+        </div>
+        <p id="ytdlpBrowseHint" class="hint" hidden></p>
+        <p class="hint">Or have the app search for it, including extra folders you list:</p>
+        <textarea id="ytdlpExtraDirs" class="search-dirs" rows="2" placeholder="One extra folder per line (optional)"></textarea>
+        <div class="ffmpeg-row">
+          <button type="button" id="ytdlpScanBtn" class="secondary small">Scan for yt-dlp</button>
+        </div>
+        <div id="ytdlpScanResults" class="scan-results"></div>
+        <button type="button" id="ytdlpPathDebugBtn" class="select-link">Still missing? Show the PATH the server sees</button>
+        <pre id="ytdlpPathDebug" class="path-debug" hidden></pre>
+      </div>
+      <div id="ffmpegOverride" class="ffmpeg-override" hidden>
+        <p class="hint">
+          ffmpeg wasn't found automatically. Point to its folder or the
+          ffmpeg(.exe) file directly, or just close/reopen your terminal and
+          restart the server (fixes a stale PATH right after installing —
+          see the note below if you just did this and it's still missing).
+        </p>
+        <div class="ffmpeg-row">
+          <input id="ffmpegPathInput" type="text" placeholder="e.g. C:\ffmpeg\bin\ffmpeg.exe or the folder" />
+          <button type="button" id="ffmpegBrowseBtn" class="secondary small">Browse…</button>
+          <input id="ffmpegFileInput" type="file" hidden />
+        </div>
+        <p id="ffmpegBrowseHint" class="hint" hidden></p>
+        <p class="hint">Or have the app search for it, including extra folders you list:</p>
+        <textarea id="ffmpegExtraDirs" class="search-dirs" rows="2" placeholder="One extra folder per line (optional)"></textarea>
+        <div class="ffmpeg-row">
+          <button type="button" id="ffmpegScanBtn" class="secondary small">Scan for ffmpeg</button>
+        </div>
+        <div id="ffmpegScanResults" class="scan-results"></div>
+        <button type="button" id="ffmpegPathDebugBtn" class="select-link">Still missing? Show the PATH the server sees</button>
+        <pre id="ffmpegPathDebug" class="path-debug" hidden></pre>
+      </div>
+      <p class="hint restart-note">
+        Note: a stale "missing" result almost always means the server
+        process itself needs restarting, not just a browser recheck —
+        opening a <em>new tab</em> in an already-running terminal app
+        (MobaXterm, Windows Terminal, etc.) does <strong>not</strong> pick up
+        a PATH change either, since the tab inherits that already-running
+        app's environment. Fully close the terminal application and reopen
+        it fresh, then run <code>npm start</code> again.
+      </p>
+    </section>
+
+    <section class="deck">
+      <h2>Download folder</h2>
+      <p class="hint" id="defaultDirHint">Default: (checking…)</p>
+      <div class="ffmpeg-row">
+        <input id="downloadDirInput" type="text" placeholder="Leave blank to use the default folder above" />
+        <button type="button" id="downloadDirOpenBtn" class="secondary small">Open current folder</button>
+      </div>
+      <p class="hint">Paste any full folder path — it's created automatically if it doesn't exist yet.</p>
+      <p id="downloadDirHint" class="hint error" hidden></p>
+    </section>
+
+    <section class="deck proxy-panel">
+      <div class="proxy-head">
+        <h2>Proxy</h2>
+        <select id="proxyType">
+          <option value="none">None</option>
+          <option value="http">HTTP / HTTPS</option>
+          <option value="socks4">SOCKS4</option>
+          <option value="socks5">SOCKS5</option>
+        </select>
+      </div>
+      <div id="proxyFields" class="proxy-fields" hidden>
+        <input id="proxyHost" type="text" placeholder="Address (127.0.0.1)" />
+        <input id="proxyPort" type="text" placeholder="Port" />
+        <input id="proxyId" type="text" placeholder="Authentication ID" hidden />
+        <input id="proxyUser" type="text" placeholder="Username" hidden />
+        <input id="proxyPass" type="password" placeholder="Password" hidden />
+        <label class="checkbox-label">
+          <input id="proxyInsecure" type="checkbox" />
+          Skip SSL certificate verification (needed for some proxies)
+        </label>
+      </div>
+    </section>
+
+    <section class="deck proxy-panel">
+      <div class="proxy-head">
+        <h2>YouTube sign-in (cookies)</h2>
+        <select id="cookiesMode">
+          <option value="none">Not needed</option>
+          <option value="browser">Use cookies from a browser</option>
+          <option value="file">Use a cookies file (.txt or .json)</option>
+        </select>
+      </div>
+      <p class="hint">
+        If you see "Sign in to confirm you're not a bot," YouTube wants proof
+        this isn't an automated request. Pick a browser you're already signed
+        into YouTube with below — yt-dlp will read its cookies directly — or
+        point to a cookies file exported from one.
+      </p>
+      <div id="cookiesBrowserFields" class="proxy-fields" hidden>
+        <select id="cookiesBrowser">
+          <option value="chrome">Chrome</option>
+          <option value="firefox">Firefox</option>
+          <option value="edge">Edge</option>
+        </select>
+        <input id="cookiesProfile" type="text" placeholder="Profile (blank = default)" />
+        <p class="hint">The browser must be fully closed while downloading — most browsers lock their cookie file while running.</p>
+        <div id="cookiesProfileResults" class="scan-results"></div>
+      </div>
+      <div id="cookiesFileFields" class="proxy-fields" hidden>
+        <input id="cookiesFilePath" type="text" placeholder="Full path to cookies.txt or cookies.json" />
+        <button type="button" id="cookiesBrowseBtn" class="secondary">Browse…</button>
+        <input id="cookiesFileInput" type="file" accept=".txt,.json" hidden />
+        <button type="button" id="cookiesCheckBtn" class="secondary">Check file</button>
+        <p class="hint">
+          Both the classic Netscape <code>cookies.txt</code> format and a
+          JSON export (from extensions like "Cookie-Editor" or a Puppeteer
+          cookie exporter) work — a <code>.json</code> file is converted
+          automatically before each download.
+        </p>
+        <p id="cookiesBrowseHint" class="hint" hidden></p>
+        <p id="cookiesCheckResult" class="error-detail" hidden></p>
+      </div>
+    </section>
+
+    <section class="deck">
+      <form id="resolveForm" class="url-row">
+        <input id="urlInput" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off" />
+        <button type="submit" id="resolveBtn">Fetch</button>
+      </form>
+      <div id="resolveStatus" class="hint"></div>
+    </section>
+
+    <section id="resultPanel" class="deck result" hidden></section>
+
+    <section class="deck queue">
+      <h2>Queue</h2>
+      <div id="queueList" class="queue-list">
+        <p class="hint" id="queueEmpty">Nothing spooling yet.</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
